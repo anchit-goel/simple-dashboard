@@ -1,0 +1,679 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Fortify Health — Programme Dashboard</title>
+
+  <!-- Fonts & CDNs -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --primary:#E8782A;
+      --primary-dark:#C45E15;
+      --secondary:#0A6E7C;
+      --secondary-light:#E8F4F6;
+      --success:#2D9B6F;
+      --warning:#E8A020;
+      --danger:#D94F3D;
+      --bg:#F7F8FA;
+      --card:#FFFFFF;
+      --text:#1A1D23;
+      --muted:#6B7280;
+      --sidebar-w:220px;
+      --radius:12px;
+      --shadow:0 1px 3px rgba(0,0,0,0.08);
+      --transition:200ms ease;
+      font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      font-size:13px;
+      color:var(--text);
+      background:var(--bg);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      line-height:1.35;
+      background:var(--bg);
+      color:var(--text);
+    }
+
+    /* Layout */
+    .sidebar{
+      position:fixed;
+      top:0;left:0;
+      width:var(--sidebar-w);
+      height:100vh;
+      background:var(--secondary);
+      color:#fff;
+      padding:20px;
+      display:flex;
+      flex-direction:column;
+      gap:18px;
+      transition:transform var(--transition);
+      z-index:40;
+    }
+    .sidebar .brand{
+      font-weight:700;
+      font-size:16px;
+      letter-spacing:0.2px;
+    }
+    .sidebar .tagline{
+      font-size:12px;
+      opacity:0.75;
+      margin-top:2px;
+      color:rgba(255,255,255,0.92);
+    }
+    .divider{height:1px;background:rgba(255,255,255,0.08);margin:6px 0;border-radius:2px}
+    .nav{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+    .nav-item{
+      display:flex;align-items:center;gap:12px;padding:10px;border-radius:10px;color:rgba(255,255,255,0.95);
+      cursor:pointer;transition:all var(--transition); position:relative;
+    }
+    .nav-item .ico{width:34px;height:34px;display:inline-grid;place-items:center;border-radius:8px;background:rgba(255,255,255,0.06)}
+    .nav-item.active{background:rgba(255,255,255,0.12);border-left:3px solid var(--primary);padding-left:9px}
+    .nav-item:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(10,110,124,0.06)}
+    .sidebar .spacer{flex:1}
+    .user{
+      display:flex;align-items:center;gap:12px;padding-top:8px;border-top:1px dashed rgba(255,255,255,0.06)
+    }
+    .avatar{
+      width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,0.06);display:inline-grid;place-items:center;font-weight:600;
+      color:#fff;font-size:14px;
+    }
+    /* Topbar */
+    .topbar{
+      position:fixed;top:0;left:var(--sidebar-w);
+      right:0;height:60px;background:#fff;border-bottom:1px solid rgba(26,29,35,0.06);
+      display:flex;align-items:center;justify-content:space-between;padding:0 18px;gap:12px;z-index:30;
+      transition:left var(--transition);
+    }
+    .page-title{font-weight:600;font-size:15px}
+    .topbar .right{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+    .btn-icon{
+      background:transparent;border:1px solid rgba(26,29,35,0.06);padding:8px;border-radius:10px;cursor:pointer;color:var(--muted);
+      display:inline-grid;place-items:center;transition:all var(--transition)
+    }
+    .btn-icon:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+    .hamburger{display:none;background:transparent;border:0;font-size:18px;color:var(--secondary);padding:6px;margin-right:6px}
+
+    /* Main */
+    main{margin-left:var(--sidebar-w);padding:80px 24px 40px;transition:margin-left var(--transition)}
+    .container{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+
+    /* Cards grid */
+    .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+    .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;transition:transform var(--transition),box-shadow var(--transition)}
+    .card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,0.08)}
+    .kpi{
+      display:flex;align-items:center;gap:14px;
+    }
+    .kpi .icon{
+      width:56px;height:56px;border-radius:12px;display:grid;place-items:center;font-size:18px;color:var(--secondary);
+    }
+    .kpi .primary{font-weight:700;font-size:22px}
+    .kpi .label{font-size:12px;color:var(--muted)}
+    .kpi .sub{font-size:12px;color:var(--muted);margin-top:8px}
+    .trend{position:absolute;right:12px;bottom:12px;font-size:12px;padding:6px 8px;border-radius:999px;display:inline-flex;align-items:center;gap:8px}
+    .trend.up{background:rgba(45,155,111,0.12);color:var(--success)}
+    .trend.down{background:rgba(217,79,61,0.12);color:var(--danger)}
+    .trend.neutral{background:rgba(232,160,32,0.12);color:var(--warning)}
+
+    /* Two-column row */
+    .two-col{display:grid;grid-template-columns:60% 40%;gap:16px}
+    .chart-wrap{padding:18px}
+    .chart-title{font-weight:600;margin-bottom:10px}
+    .leaderboard .table{display:flex;flex-direction:column;gap:8px}
+    .table .thead{display:flex;gap:8px;padding:8px 6px;font-size:13px;color:var(--muted);align-items:center}
+    .table .thead .col{flex:1;display:flex;align-items:center;gap:8px;cursor:pointer}
+    .table .row{display:flex;gap:8px;padding:12px 6px;align-items:center;border-radius:8px;transition:background var(--transition)}
+    .table .row:hover{background:rgba(10,110,124,0.03)}
+    .col-state{flex:2}
+    .col-comp{flex:1}
+    .col-mills{flex:1}
+    .badge-pill{padding:6px 10px;border-radius:999px;font-weight:600}
+    .badge-green{background:rgba(45,155,111,0.12);color:var(--success)}
+    .badge-amber{background:rgba(232,160,32,0.12);color:var(--warning)}
+    .badge-red{background:rgba(217,79,61,0.12);color:var(--danger)}
+    .sort-arrow{font-size:11px;color:var(--muted);opacity:0.9}
+
+    /* Mill table */
+    .table-card .controls{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .controls .left{display:flex;gap:8px;align-items:center}
+    .search{
+      position:relative;width:320px;
+    }
+    .search input{
+      width:100%;padding:10px 12px 10px 36px;border-radius:10px;border:1px solid rgba(26,29,35,0.06);background:#fff;
+      outline:none;color:var(--text)
+    }
+    .search .fa-search{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted)}
+    .filters{display:flex;gap:8px}
+    select{padding:9px;border-radius:10px;border:1px solid rgba(26,29,35,0.06);background:#fff;color:var(--text)}
+    .mills-table{width:100%;overflow:auto;background:var(--card);border-radius:var(--radius);padding:6px;box-shadow:var(--shadow)}
+    .mills-table table{width:100%;border-collapse:collapse;background:transparent}
+    .mills-table th, .mills-table td{padding:10px 12px;text-align:left;font-size:13px}
+    .mills-table thead th{color:var(--muted);font-weight:600;font-size:12px;border-bottom:1px solid rgba(26,29,35,0.04)}
+    .mills-table tbody tr{border-bottom:1px solid rgba(26,29,35,0.04)}
+    .status-pill{padding:6px 10px;border-radius:999px;font-weight:600;font-size:12px;display:inline-block}
+    .status-compliant{background:rgba(45,155,111,0.12);color:var(--success)}
+    .status-atrisk{background:rgba(232,160,32,0.12);color:var(--warning)}
+    .status-non{background:rgba(217,79,61,0.12);color:var(--danger)}
+    .muted{color:var(--muted)}
+    .action-urgent{color:var(--danger);font-weight:700}
+    .progress{height:8px;background:rgba(0,0,0,0.04);border-radius:999px;overflow:hidden;width:120px}
+    .progress > i{display:block;height:100%}
+
+    /* Footer */
+    footer{text-align:center;color:var(--muted);Padding:24px;font-size:13px}
+
+    /* Responsiveness */
+    @media (max-width:1100px){
+      .kpi-grid{grid-template-columns:repeat(2,1fr)}
+      .two-col{grid-template-columns:1fr}
+      main{padding:78px 16px 32px}
+    }
+    @media (max-width:900px){
+      .sidebar{transform:translateX(-var(--sidebar-w))}
+      .sidebar.open{transform:translateX(0)}
+      .topbar{left:0}
+      main{margin-left:0;padding-top:78px}
+      .hamburger{display:inline-block}
+      .search{width:200px}
+    }
+  </style>
+</head>
+<body>
+  <aside class="sidebar" id="sidebar">
+    <div>
+      <div class="brand">Fortify Health</div>
+      <div class="tagline">Nourishing India, One Mill at a Time</div>
+    </div>
+    <div class="divider" aria-hidden="true"></div>
+
+    <nav class="nav" role="navigation" aria-label="Main">
+      <div class="nav-item active" data-key="dashboard">
+        <div class="ico"><i class="fa-solid fa-gauge" aria-hidden="true"></i></div>
+        <div>
+          <div style="font-weight:600">Dashboard</div>
+          <div style="font-size:12px;opacity:0.9">Overview & status</div>
+        </div>
+      </div>
+
+      <div class="nav-item" data-key="mills">
+        <div class="ico"><i class="fa-solid fa-industry" aria-hidden="true"></i></div>
+        <div>Mills</div>
+      </div>
+
+      <div class="nav-item" data-key="compliance">
+        <div class="ico"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i></div>
+        <div>Compliance</div>
+      </div>
+
+      <div class="nav-item" data-key="reports">
+        <div class="ico"><i class="fa-solid fa-chart-bar" aria-hidden="true"></i></div>
+        <div>Reports</div>
+      </div>
+
+      <div class="nav-item" data-key="settings">
+        <div class="ico"><i class="fa-solid fa-gear" aria-hidden="true"></i></div>
+        <div>Settings</div>
+      </div>
+    </nav>
+
+    <div class="spacer"></div>
+
+    <div class="user">
+      <div class="avatar">PH</div>
+      <div style="font-size:13px">
+        <div style="font-weight:600">Programme Officer</div>
+        <div style="font-size:12px;opacity:0.85">Fortify Health</div>
+      </div>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:8px">
+      <button class="hamburger" id="hamburger" aria-label="Toggle sidebar"><i class="fa-solid fa-bars"></i></button>
+      <div class="page-title">Programme Dashboard</div>
+    </div>
+
+    <div class="right">
+      <div id="lastUpdated" class="muted">Last updated: Apr 14, 2026</div>
+      <button class="btn-icon" id="refreshBtn" title="Refresh data"><i class="fa-solid fa-rotate"></i></button>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <!-- KPI Cards -->
+      <section class="kpi-grid" aria-label="Key performance indicators">
+        <div class="card" style="position:relative">
+          <div class="kpi">
+            <div class="icon" style="background:rgba(10,110,124,0.08;color:var(--secondary)"><i class="fa-solid fa-industry"></i></div>
+            <div>
+              <div class="primary">142</div>
+              <div class="label">Total Mills Enrolled</div>
+              <div class="sub muted">+6 since last quarter</div>
+            </div>
+          </div>
+          <div class="trend up"><i class="fa-solid fa-arrow-up"></i> <span>+4%</span></div>
+        </div>
+
+        <div class="card" style="position:relative">
+          <div class="kpi">
+            <div class="icon" style="background:rgba(232,120,42,0.08;color:var(--primary)"><i class="fa-solid fa-clipboard-check"></i></div>
+            <div>
+              <div class="primary">63%</div>
+              <div class="label">Overall Compliance Rate</div>
+              <div class="sub muted">-4% vs last month</div>
+            </div>
+          </div>
+          <div class="trend down"><i class="fa-solid fa-arrow-down"></i> <span>-4%</span></div>
+        </div>
+
+        <div class="card" style="position:relative">
+          <div class="kpi">
+            <div class="icon" style="background:rgba(10,110,124,0.08;color:var(--secondary)"><i class="fa-solid fa-users"></i></div>
+            <div>
+              <div class="primary">4.2M</div>
+              <div class="label">Estimated People Reached</div>
+              <div class="sub muted">+0.3M since last month</div>
+            </div>
+          </div>
+          <div class="trend up"><i class="fa-solid fa-arrow-up"></i> <span>+0.3M</span></div>
+        </div>
+
+        <div class="card" style="position:relative">
+          <div class="kpi">
+            <div class="icon" style="background:rgba(232,120,42,0.08;color:var(--primary)"><i class="fa-solid fa-map-marker-alt"></i></div>
+            <div>
+              <div class="primary">8</div>
+              <div class="label">States Active</div>
+              <div class="sub muted">Target: 12 by Dec 2026</div>
+            </div>
+          </div>
+          <div class="trend neutral"><i class="fa-solid fa-minus"></i> <span>—</span></div>
+        </div>
+      </section>
+
+      <!-- Dashboard view -->
+      <div id="page-dashboard" class="view active">
+        <!-- Two-column summary (quick links) -->
+        <section class="two-col">
+          <div class="card" style="display:flex;flex-direction:column;gap:12px">
+            <div style="font-weight:600">Quick Insights</div>
+            <div style="color:var(--muted)">Open the Compliance or Mills tabs for detailed views.</div>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <button class="btn-icon" id="gotoMills"><i class="fa-solid fa-industry"></i></button>
+              <button class="btn-icon" id="gotoCompliance"><i class="fa-solid fa-clipboard-check"></i></button>
+              <button class="btn-icon" id="gotoReports"><i class="fa-solid fa-chart-bar"></i></button>
+            </div>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;gap:12px">
+            <div style="font-weight:600">Announcements</div>
+            <div style="color:var(--muted)">No announcements at this time.</div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Compliance view -->
+      <div id="page-compliance" class="view" style="display:none">
+        <section class="two-col">
+          <div class="card chart-wrap">
+            <div class="chart-title">Monthly Compliance Rate by State (%)</div>
+            <canvas id="complianceChart" height="160" style="max-height:360px"></canvas>
+          </div>
+
+          <div class="card leaderboard">
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="font-weight:600">Compliance by State</div>
+              <div style="font-size:13px;color:var(--muted)">Click column headers to sort</div>
+            </div>
+
+            <div style="margin-top:12px" class="table">
+              <div class="thead">
+                <div class="col col-state">State</div>
+                <div class="col col-comp" data-key="comp" data-order="desc" role="button">Compliance <span class="sort-arrow" id="leaderSortComp">▾</span></div>
+                <div class="col col-mills" data-key="mills" data-order="desc" role="button">Mills <span class="sort-arrow" id="leaderSortMills">▾</span></div>
+              </div>
+
+              <div id="leaderRows">
+                <!-- rows injected by JS -->
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Mills view -->
+      <div id="page-mills" class="view" style="display:none">
+        <section class="card table-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div>
+              <div style="font-weight:600">Mill-Level Compliance Tracker</div>
+              <div class="muted" style="font-size:13px">Last inspection data. Updated monthly.</div>
+            </div>
+
+            <div class="controls" style="width:62%;justify-content:flex-end">
+              <div class="search" aria-hidden="false">
+                <i class="fa-solid fa-search"></i>
+                <input id="searchInput" placeholder="Search mill name or state..." aria-label="Search mills" />
+              </div>
+
+              <div class="filters">
+                <select id="stateFilter" aria-label="Filter by state">
+                  <option value="">All States</option>
+                </select>
+
+                <select id="statusFilter" aria-label="Filter by status">
+                  <option value="">All Status</option>
+                  <option value="Compliant">Compliant</option>
+                  <option value="At Risk">At Risk</option>
+                  <option value="Non-Compliant">Non-Compliant</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="mills-table" role="table" aria-label="Mill compliance table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mill Name</th>
+                  <th>State</th>
+                  <th>Last Inspection</th>
+                  <th>Status</th>
+                  <th>Premix Stock</th>
+                  <th>Action Required</th>
+                </tr>
+              </thead>
+              <tbody id="millsTbody">
+                <!-- rows injected by JS -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Reports view -->
+      <div id="page-reports" class="view" style="display:none">
+        <section class="card">
+          <div style="font-weight:600">Reports</div>
+          <div class="muted" style="margin-top:8px">Export summary reports and download CSVs for sharing.</div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="btn-icon"><i class="fa-solid fa-file-csv"></i></button>
+            <button class="btn-icon"><i class="fa-solid fa-file-pdf"></i></button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Settings view -->
+      <div id="page-settings" class="view" style="display:none">
+        <section class="card">
+          <div style="font-weight:600">Settings</div>
+          <div class="muted" style="margin-top:8px">Manage basic preferences and integrations.</div>
+          <div style="margin-top:12px;display:flex;flex-direction:column;gap:8px;max-width:420px">
+            <label style="font-size:13px;color:var(--muted)">Notification emails</label>
+            <input placeholder="team@fortify.org" style="padding:10px;border-radius:8px;border:1px solid rgba(26,29,35,0.06)" />
+            <label style="font-size:13px;color:var(--muted)">Dashboard refresh interval (mins)</label>
+            <input type="number" value="15" style="width:120px;padding:8px;border-radius:8px;border:1px solid rgba(26,29,35,0.06)" />
+          </div>
+        </section>
+      </div>
+
+      <footer>
+        <div>All data shown is fictional and for demonstration purposes only.</div>
+        <div style="margin-top:6px">© 2026 Fortify Health | Nourishing India, One Mill at a Time</div>
+      </footer>
+    </div>
+  </main>
+
+  <script>
+    // Data
+    const months = ["May 2025","Jun 2025","Jul 2025","Aug 2025","Sep 2025","Oct 2025","Nov 2025","Dec 2025","Jan 2026","Feb 2026","Mar 2026","Apr 2026"];
+    const datasets = [
+      {label:"Maharashtra", color:getVar('--secondary'), data:[72,74,73,76,75,78,77,80,79,81,80,82]},
+      {label:"Uttar Pradesh", color:getVar('--primary'), data:[38,40,39,42,41,44,43,46,47,48,50,51]},
+      {label:"Bihar", color:getVar('--danger'), data:[31,35,30,38,34,37,33,40,36,39,35,38]}
+    ];
+
+    // Leaderboard data
+    const leaderData = [
+      {state:"Punjab", comp:82, mills:67},
+      {state:"Maharashtra", comp:78, mills:124},
+      {state:"Gujarat", comp:71, mills:143},
+      {state:"Karnataka", comp:69, mills:95},
+      {state:"Rajasthan", comp:65, mills:89},
+      {state:"UP", comp:51, mills:310},
+      {state:"MP", comp:44, mills:201},
+      {state:"Bihar", comp:38, mills:278}
+    ];
+
+    // Mill table data
+    const mills = [
+      ["Shree Laxmi Flour Mills","Maharashtra","02 Apr 2026","Compliant",28,"None"],
+      ["Annapurna Roller Flour Mill","Punjab","28 Mar 2026","Compliant",35,"None"],
+      ["Bharat Atta Udyog","Bihar","15 Mar 2026","Non-Compliant",4,"Urgent: Restock premix"],
+      ["Ganesh Modern Mill","UP","20 Mar 2026","At Risk",11,"Schedule inspection"],
+      ["Kisan Chakki Centre","MP","10 Mar 2026","Non-Compliant",2,"Urgent: Restock premix"],
+      ["Sardar Flour Industries","Punjab","01 Apr 2026","Compliant",42,"None"],
+      ["Narmada Agro Mills","MP","18 Mar 2026","At Risk",9,"Schedule inspection"],
+      ["Rajputana Roller Mills","Rajasthan","25 Mar 2026","Compliant",22,"None"],
+      ["Kaveri Food Industries","Karnataka","30 Mar 2026","Compliant",31,"None"],
+      ["Vindhya Wheat Products","MP","12 Mar 2026","Non-Compliant",3,"Urgent: Restock premix"],
+      ["Sabarmati Flour Mill","Gujarat","27 Mar 2026","At Risk",13,"Review dosage logs"],
+      ["Eastern Star Atta Mill","Bihar","08 Mar 2026","Non-Compliant",1,"Urgent: Restock premix"]
+    ];
+
+    // Utils
+    function getVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+
+    // Simple SPA navigation: show/hide views, update nav active and hash
+    const views = Array.from(document.querySelectorAll('.view'));
+    const navItems = Array.from(document.querySelectorAll('.nav-item'));
+    const pageTitle = document.querySelector('.page-title');
+    const pageMap = {
+      dashboard: 'Programme Dashboard',
+      mills: 'Mill-Level Compliance Tracker',
+      compliance: 'Compliance Overview',
+      reports: 'Reports',
+      settings: 'Settings'
+    };
+
+    function showPage(key, push=true){
+      views.forEach(v=>{ v.style.display = (v.id === 'page-'+key) ? '' : 'none'; v.classList.toggle('active', v.id === 'page-'+key); });
+      navItems.forEach(n=> n.classList.toggle('active', n.dataset.key === key));
+      if(pageMap[key]) pageTitle.textContent = pageMap[key];
+      if(push) history.replaceState(null,'', '#'+key);
+    }
+
+    navItems.forEach(n=>{
+      n.addEventListener('click', ()=> showPage(n.dataset.key));
+      n.tabIndex = 0;
+      n.addEventListener('keydown', e=>{ if(e.key==='Enter' || e.key===' ') showPage(n.dataset.key); });
+    });
+
+    // quick-action buttons
+    document.getElementById('gotoMills')?.addEventListener('click', ()=> showPage('mills'));
+    document.getElementById('gotoCompliance')?.addEventListener('click', ()=> showPage('compliance'));
+    document.getElementById('gotoReports')?.addEventListener('click', ()=> showPage('reports'));
+
+    // respect initial hash
+    (function(){ const h = location.hash.replace('#',''); if(h && document.getElementById('page-'+h)) showPage(h,false); })();
+
+    // Chart
+    const ctx = document.getElementById('complianceChart').getContext('2d');
+    const complianceChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: months,
+        datasets: datasets.map(d=>({
+          label:d.label,
+          data:d.data,
+          borderColor:d.color,
+          backgroundColor:d.color,
+          tension:0.4,
+          pointRadius:3,
+          pointHoverRadius:6,
+          fill:false,
+          borderWidth:2
+        }))
+      },
+      options: {
+        responsive:true,
+        maintainAspectRatio:false,
+        plugins:{
+          legend:{position:'bottom',labels:{boxWidth:12,padding:12}},
+          tooltip:{mode:'index',intersect:false}
+        },
+        scales:{
+          x:{grid:{display:false}},
+          y:{beginAtZero:true,grid:{color:'rgba(26,29,35,0.04)'}}
+        },
+        interaction:{mode:'nearest',axis:'x',intersect:false},
+      }
+    });
+
+    // Leaderboard rendering & sort
+    const leaderRows = document.getElementById('leaderRows');
+    function badgeFor(c){
+      if(c>=75) return '<span class="badge-pill badge-green">'+c+'%</span>';
+      if(c>=50) return '<span class="badge-pill badge-amber">'+c+'%</span>';
+      return '<span class="badge-pill badge-red">'+c+'%</span>';
+    }
+    function renderLeaderboard(data){
+      leaderRows.innerHTML = data.map(r=>`
+        <div class="row">
+          <div class="col col-state">${r.state}</div>
+          <div class="col col-comp">${badgeFor(r.comp)}</div>
+          <div class="col col-mills">${r.mills}</div>
+        </div>
+      `).join('');
+    }
+    // initial
+    renderLeaderboard(leaderData);
+
+    // sort handlers
+    document.querySelectorAll('.thead .col[data-key]').forEach(el=>{
+      el.addEventListener('click',()=>{
+        const key = el.dataset.key;
+        const order = el.dataset.order === 'desc' ? 'asc' : 'desc';
+        el.dataset.order = order;
+        const dir = order === 'desc' ? -1 : 1;
+        leaderData.sort((a,b)=> (a[key] - b[key]) * dir);
+        renderLeaderboard(leaderData);
+        // arrows
+        document.getElementById('leaderSortComp').textContent = key==='comp' ? (order==='desc' ? '▾' : '▴') : '▾';
+        document.getElementById('leaderSortMills').textContent = key==='mills' ? (order==='desc' ? '▾' : '▴') : '▾';
+      });
+    });
+
+    // Mills table render & filters
+    const millsTbody = document.getElementById('millsTbody');
+    const stateFilter = document.getElementById('stateFilter');
+    const statusFilter = document.getElementById('statusFilter');
+    const searchInput = document.getElementById('searchInput');
+
+    // populate states filter
+    const states = Array.from(new Set(mills.map(r=>r[1]))).sort();
+    for(const s of states){
+      const opt = document.createElement('option'); opt.value = s; opt.textContent = s;
+      stateFilter.appendChild(opt);
+    }
+
+    function statusClass(s){
+      if(s==="Compliant") return 'status-compliant';
+      if(s==="At Risk") return 'status-atrisk';
+      return 'status-non';
+    }
+
+    function progressColor(days){
+      if(days>20) return 'background:'+getVar('--success');
+      if(days>=8) return 'background:'+getVar('--warning');
+      return 'background:'+getVar('--danger');
+    }
+
+    function renderMills(){
+      const q = searchInput.value.trim().toLowerCase();
+      const state = stateFilter.value;
+      const status = statusFilter.value;
+      const rows = mills.filter(r=>{
+        if(state && r[1]!==state) return false;
+        if(status && r[3]!==status) return false;
+        if(q){
+          return r[0].toLowerCase().includes(q) || r[1].toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      millsTbody.innerHTML = rows.map(r=>{
+        const name=r[0], st=r[1], date=r[2], stat=r[3], days=r[4], action=r[5];
+        const pct = Math.min(100, Math.round((days/45)*100));
+        const progColor = days>20 ? getVar('--success') : (days>=8 ? getVar('--warning') : getVar('--danger'));
+        const premixHtml = `<div style="display:flex;align-items:center;gap:8px">
+          <div class="progress" aria-hidden="true"><i style="width:${pct}%;background:${progColor}"></i></div>
+          <div style="min-width:36px;font-weight:600">${days}d</div>
+        </div>`;
+        const actionHtml = action.startsWith('Urgent') ? `<span class="action-urgent">${action}</span>` : `<span class="muted">${action}</span>`;
+        const statusHtml = `<span class="status-pill ${stat==="Compliant"?"status-compliant":(stat==="At Risk"?"status-atrisk":"status-non")}">${stat}</span>`;
+        return `<tr>
+          <td>${name}</td>
+          <td>${st}</td>
+          <td>${date}</td>
+          <td>${statusHtml}</td>
+          <td>${premixHtml}</td>
+          <td>${actionHtml}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    searchInput.addEventListener('input',()=>renderMills());
+    stateFilter.addEventListener('change',()=>renderMills());
+    statusFilter.addEventListener('change',()=>renderMills());
+
+    // initial render
+    renderMills();
+
+    // Sidebar toggle & responsive
+    const sidebar = document.getElementById('sidebar');
+    const hamburger = document.getElementById('hamburger');
+    hamburger.addEventListener('click',()=>sidebar.classList.toggle('open'));
+    // close sidebar when clicking outside on mobile
+    document.addEventListener('click', (e)=>{
+      if(window.innerWidth>900) return;
+      if(!sidebar.contains(e.target) && !hamburger.contains(e.target)){
+        sidebar.classList.remove('open');
+      }
+    });
+
+    // Refresh button (updates timestamp and pulse chart)
+    const lastUpdated = document.getElementById('lastUpdated');
+    document.getElementById('refreshBtn').addEventListener('click', ()=>{
+      const now = new Date();
+      lastUpdated.textContent = 'Last updated: ' + now.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+      // simulate small update: shift datasets slightly
+      complianceChart.data.datasets.forEach(ds=>{
+        ds.data = ds.data.map(v=>Math.min(100, Math.max(10, Math.round(v + (Math.random()*2-1)))));
+      });
+      complianceChart.update();
+    });
+
+    // Accessibility: allow keyboard sort on leaderboard
+    document.querySelectorAll('.thead .col[data-key]').forEach(el=>{
+      el.tabIndex = 0;
+      el.addEventListener('keydown', e=>{ if(e.key==='Enter' || e.key===' ') el.click(); });
+    });
+
+    // ensure initial timestamp
+    (function initTime(){ const d=new Date(); lastUpdated.textContent='Last updated: '+d.toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); })();
+  </script>
+</body>
+</html>
